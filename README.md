@@ -233,3 +233,4 @@ qimg/
 ## 📄 License
 
 MIT License — Copyright (c) 2026 Mattia Moretti.
+
