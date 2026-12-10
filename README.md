@@ -14,6 +14,14 @@
   - **Local Mode**: Browse subdirectories on your filesystem instantly without importing or building databases.
   - **S3 Mode**: Connect directly to S3 object storage (MinIO, AWS S3, Ceph, Wasabi, Cloudflare R2) using standard `S3_*` environment variables or CLI flags.
 
+- 🔍 **Advanced Search & Filtering**
+  - Fast substring search over filenames and paths, plus optional **Deep Search** that also scans ComfyUI/A1111 prompt text and PNG metadata chunks (backed by a persistent on-disk index cache).
+  - Filters for extension, file size range, modification date range, aspect ratio (`square`/`portrait`/`landscape`/exact ratios), and prompt presence.
+  - Inline query tokens (`prompt:…`, `meta:…`, `name:…`, `path:…`, `ext:…`, `is:recursive`, `has:prompt`, `-exclude`), sorting, pagination, and shareable URL state for all filters.
+
+- 🗑️ **Image Deletion**
+  - Delete files directly from the detail dialog with a confirmation step — works in both Local and S3 modes.
+
 - ♾️ **Continuous Infinite Scroll**
   - Smooth continuous scrolling powered by `@tanstack/react-query` and `IntersectionObserver`. Opening and closing image detail dialogs preserves your exact scroll position seamlessly.
 
@@ -164,16 +172,20 @@ Binaries will be placed in `./build/release/`:
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `-root` | Current working directory | Root directory to browse in Local Mode |
+| `-root` | `QIMG_ROOT` env var → `/data` if it exists → current working directory | Root directory to browse in Local Mode |
 | `-addr` | `:8080` | HTTP server listen address |
 | `-open` | `false` | Automatically open default browser on start |
-| `-cache` | User cache directory (`~/.cache/qimg/thumbs`) | Thumbnail cache directory |
+| `-cache` | User cache directory (`~/.cache/qimg/thumbs`) | Thumbnail cache and search index directory |
 | `-s3-endpoint` | `""` | S3 server host (e.g., `localhost:9000`) |
 | `-s3-access-key` | `""` | S3 Access Key ID |
 | `-s3-secret-key` | `""` | S3 Secret Access Key |
 | `-s3-secure` | `true` | `true` for HTTPS, `false` for HTTP |
 | `-s3-region` | `""` | Optional S3 region |
 | `-s3-bucket` | `""` | Optional S3 bucket name |
+
+> **Environment variable**: `QIMG_ROOT` sets the default root directory when `-root` is not passed. It is used by the Docker image (`QIMG_ROOT=/data`) and `make dev-backend`.
+>
+> **Search index**: deep-search metadata (prompts, PNG chunks, dimensions) is cached in `<cache-dir>/search_index.gob` and reused across runs; delete that file to force a full re-index.
 
 ---
 
@@ -199,13 +211,14 @@ qimg/
 │   └── qimg/              # CLI entry point (flags, env vars, S3 vs Local mode init)
 ├── internal/
 │   ├── extractor/         # ComfyUI / A1111 positive prompt extraction engine
+│   ├── index/             # Persistent search index cache (prompts, metadata chunks)
 │   ├── png/               # PNG tEXt, zTXt, iTXt chunk parser
-│   ├── server/            # REST API handlers, path safety, and static SPA serving
+│   ├── server/            # REST API handlers, search/filter pipeline, SPA serving
 │   ├── storage/           # Storage abstraction (LocalStorage & S3Storage via minio-go)
 │   └── thumbs/            # Image thumbnail generator & cache
 ├── frontend/
 │   ├── embed.go           # Go embed directive for embedded SPA
-│   ├── src/               # React + BlueprintJS UI source
+│   ├── src/               # React + BlueprintJS UI source (grid, dialogs, search panel)
 │   ├── package.json
 │   └── vite.config.ts
 ├── Dockerfile             # Multi-stage Docker build file
